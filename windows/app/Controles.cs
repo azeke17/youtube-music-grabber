@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Drawing.Drawing2D;
-using System.Drawing.Text;
 
 namespace YouTubeMusicGrabber;
 
@@ -29,10 +28,12 @@ public class Toile : Panel
 }
 
 /// <summary>
-/// Un bouton néon aux coins arrondis. « Actif » le remplit du dégradé rose et bleu
+/// Un bouton néon tout rond (pilule ou cercle). « Actif » le remplit du dégradé rose et bleu
 /// (bouton principal, ou onglet sélectionné) ; sinon il n'a qu'un contour lumineux.
+/// Il part d'un contrôle vide (et non du bouton standard de Windows, qui repeignait
+/// des morceaux carrés par-dessus) : chaque pixel est dessiné ici.
 /// </summary>
-public sealed class NeonBouton : Button
+public sealed class NeonBouton : Control, IButtonControl
 {
     private bool survol;
     private bool actif;
@@ -41,13 +42,11 @@ public sealed class NeonBouton : Button
     {
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                  ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
-                 ControlStyles.SupportsTransparentBackColor, true);
-        FlatStyle = FlatStyle.Flat;
-        FlatAppearance.BorderSize = 0;
-        BackColor = Color.Transparent;
+                 ControlStyles.Selectable | ControlStyles.StandardClick, true);
         ForeColor = Theme.Texte;
         Font = Theme.Police(10, FontStyle.Bold);
         Cursor = Cursors.Hand;
+        TabStop = true;
     }
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -57,22 +56,69 @@ public sealed class NeonBouton : Button
         set { actif = value; Invalidate(); }
     }
 
-    /// <summary>
-    /// Vraie transparence : le bouton peint lui-même ce qu'il y a derrière lui.
-    /// Sur le bandeau, il redessine le bandeau décalé à sa position ; ailleurs, la couleur du panneau.
-    /// (Demander à Windows de peindre le parent ne marche pas : il ignore le décalage, d'où le carré.)
-    /// </summary>
-    protected override void OnPaintBackground(PaintEventArgs e)
+    // --- Ce qu'il faut pour servir de bouton « Entrée » d'une fenêtre (AcceptButton) ---
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public DialogResult DialogResult { get; set; }
+    public void NotifyDefault(bool value) { }
+    public void PerformClick() { if (Enabled) OnClick(EventArgs.Empty); }
+
+    protected override void OnKeyUp(KeyEventArgs e)
     {
+        base.OnKeyUp(e);
+        if (e.KeyCode is Keys.Space or Keys.Enter) PerformClick();
+    }
+
+    protected override void OnMouseEnter(EventArgs e) { survol = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { survol = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+    protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
+
+    // Quand le bouton bouge ou change de taille, le panneau dessous repeint l'endroit qu'il quitte.
+    protected override void OnLocationChanged(EventArgs e) { Parent?.Invalidate(); base.OnLocationChanged(e); }
+    protected override void OnSizeChanged(EventArgs e) { Parent?.Invalidate(); base.OnSizeChanged(e); }
+
+    protected override void OnPaintBackground(PaintEventArgs e) { } // tout est fait dans OnPaint
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+
+        // 1. Ce qu'il y a derrière le bouton.
         if (Parent is Toile { Dessin: not null } toile)
         {
-            var etat = e.Graphics.Save();
-            e.Graphics.TranslateTransform(-Left, -Top);
-            toile.Dessin(e.Graphics, toile.ClientRectangle);
-            e.Graphics.Restore(etat);
-            return;
+            var etat = g.Save();
+            g.TranslateTransform(-Left, -Top); // on décale le dessin du bandeau à la position du bouton
+            toile.Dessin(g, toile.ClientRectangle);
+            g.Restore(etat);
         }
-        e.Graphics.Clear(CouleurDuFond(Parent));
+        else
+        {
+            g.Clear(CouleurDuFond(Parent));
+        }
+
+        // 2. La forme ronde.
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var zone = new RectangleF(1.5f, 1.5f, Width - 3, Height - 3);
+        if (zone.Width <= 0 || zone.Height <= 0) return;
+        using var forme = Theme.Arrondi(zone, zone.Height / 2f);
+        var rect = Rectangle.Round(zone);
+        if (actif || survol)
+        {
+            using var fond = Theme.Degrade(rect, !Enabled ? 60 : actif ? 235 : 90);
+            g.FillPath(fond, forme);
+        }
+        else
+        {
+            using var fond = new SolidBrush(Color.FromArgb(150, Theme.FondCarte));
+            g.FillPath(fond, forme);
+        }
+        using (var degrade = Theme.Degrade(rect, Enabled ? 255 : 80))
+        using (var contour = new Pen(degrade, 1.5f))
+            g.DrawPath(contour, forme);
+
+        // 3. Le texte, centré.
+        TextRenderer.DrawText(g, Text, Font, ClientRectangle, Enabled ? ForeColor : Theme.TexteDoux,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
     }
 
     /// <summary>La première vraie couleur de fond en remontant les parents (en sautant les transparents).</summary>
@@ -81,35 +127,6 @@ public sealed class NeonBouton : Button
         for (var c = controle; c is not null; c = c.Parent)
             if (c.BackColor.A == 255) return c.BackColor;
         return Theme.Fond;
-    }
-
-    protected override void OnMouseEnter(EventArgs e) { survol = true; Invalidate(); base.OnMouseEnter(e); }
-    protected override void OnMouseLeave(EventArgs e) { survol = false; Invalidate(); base.OnMouseLeave(e); }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        var zone = new RectangleF(1.5f, 1.5f, Width - 3, Height - 3);
-        if (zone.Width <= 0 || zone.Height <= 0) return;
-        using var forme = Theme.Arrondi(zone, Height / 2f);
-        var rect = Rectangle.Round(zone);
-
-        if (actif || survol)
-            using (var fond = Theme.Degrade(rect, !Enabled ? 60 : actif ? 235 : 90))
-                g.FillPath(fond, forme);
-        else
-            using (var fond = new SolidBrush(Color.FromArgb(120, Theme.FondCarte)))
-                g.FillPath(fond, forme);
-
-        using (var degrade = Theme.Degrade(rect, Enabled ? 255 : 80))
-        using (var contour = new Pen(degrade, 1.5f))
-            g.DrawPath(contour, forme);
-
-        var couleur = Enabled ? ForeColor : Theme.TexteDoux;
-        TextRenderer.DrawText(g, Text, Font, ClientRectangle, couleur,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
     }
 }
 
