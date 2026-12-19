@@ -2,7 +2,7 @@ name: macOS
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'mac-*']
     paths: ['Sources/**', 'Info.plist', 'build.sh', 'fetch-vendor.sh', 'assets/**', '.github/workflows/macos.yml']
   workflow_dispatch:
 
