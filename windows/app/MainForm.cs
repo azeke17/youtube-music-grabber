@@ -17,6 +17,7 @@ public sealed class MainForm : Form
     private readonly RadioButton mp3 = new() { Text = "MP3", AutoSize = true };
     private readonly RadioButton mp4 = new() { Text = "MP4 (vidéo)", AutoSize = true };
     private readonly FlowLayoutPanel formats = new() { AutoSize = true, Margin = new Padding(0, 4, 0, 4) };
+    private readonly Lecteur lecteur = new();
     private CancellationTokenSource? running;
     private string? file;
 
@@ -26,12 +27,12 @@ public sealed class MainForm : Form
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(540, 180);
-        FormBorderStyle = FormBorderStyle.FixedSingle;
-        MaximizeBox = false;
+        ClientSize = new Size(820, 560);
+        MinimumSize = new Size(640, 420);
         StartPosition = FormStartPosition.CenterScreen;
 
-        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16), ColumnCount = 2 };
+        var grid = new TableLayoutPanel
+            { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(16), ColumnCount = 2 };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.Controls.Add(link, 0, 0);
@@ -43,7 +44,15 @@ public sealed class MainForm : Form
         grid.SetColumnSpan(bar, 2);
         grid.Controls.Add(status, 0, 3);
         grid.Controls.Add(show, 1, 3);
-        Controls.Add(grid);
+
+        // Deux onglets : le lecteur de musique, et le téléchargement d'origine.
+        var onglets = new TabControl { Dock = DockStyle.Fill, Padding = new Point(16, 6) };
+        var pageLecteur = new TabPage("Lecteur");
+        pageLecteur.Controls.Add(lecteur);
+        var pageTelecharger = new TabPage("Télécharger");
+        pageTelecharger.Controls.Add(grid);
+        onglets.TabPages.AddRange([pageLecteur, pageTelecharger]);
+        Controls.Add(onglets);
         AcceptButton = action;
 
         action.Click += async (_, _) => await ToggleAsync();
@@ -88,6 +97,7 @@ public sealed class MainForm : Form
             bar.Value = 1000;
             status.Text = "Enregistré dans Musique : " + Path.GetFileName(file);
             show.Visible = true;
+            await lecteur.ChargerAsync(); // le nouveau morceau apparaît tout de suite dans le lecteur
         }
         catch (OperationCanceledException)
         {

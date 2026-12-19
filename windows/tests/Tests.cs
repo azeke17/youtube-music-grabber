@@ -29,6 +29,14 @@ Check(Path.GetFileName(Engine.FreeName("..", folder, "m4a")) == "audio.m4a", "no
 File.WriteAllText(Path.Combine(folder, "x.m4a"), "");
 Check(Path.GetFileName(Engine.FreeName("x", folder, "m4a")) == "x (2).m4a", "pas d'écrasement");
 
+File.WriteAllText(Path.Combine(folder, "chanson.MP3"), "");
+File.WriteAllText(Path.Combine(folder, "notes.txt"), "");
+Check(Bibliotheque.Fichiers(folder).Select(Path.GetFileName).Order().SequenceEqual(["chanson.MP3", "x.m4a"]),
+    "bibliothèque : seuls les fichiers audio");
+Check(Bibliotheque.Fichiers(Path.Combine(folder, "absent")).Count == 0, "bibliothèque : dossier absent");
+var inconnu = await Bibliotheque.LireAsync(Path.Combine(folder, "chanson.MP3"));
+Check(inconnu.Titre == "chanson", "bibliothèque : titre par défaut");
+
 var thread = new Thread(() =>
 {
     Application.EnableVisualStyles();
