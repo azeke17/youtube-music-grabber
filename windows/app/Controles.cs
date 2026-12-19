@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 
@@ -35,6 +36,7 @@ public sealed class NeonBouton : Button
         Cursor = Cursors.Hand;
     }
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool Actif
     {
         get => actif;
@@ -92,6 +94,7 @@ public sealed class NeonBarre : Control
     /// <summary>Vrai si l'utilisateur ne peut pas la déplacer (barre de téléchargement).</summary>
     private bool lectureSeule;
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool LectureSeule
     {
         get => lectureSeule;
@@ -107,12 +110,14 @@ public sealed class NeonBarre : Control
     /// <summary>Quand l'utilisateur relâche le curseur.</summary>
     public event EventHandler? GlisseFini;
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public int Maximum
     {
         get => maximum;
         set { maximum = Math.Max(1, value); Invalidate(); }
     }
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public int Value
     {
         get => valeur;
