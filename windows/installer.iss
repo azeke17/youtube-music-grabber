@@ -13,6 +13,8 @@ OutputDir=dist
 OutputBaseFilename=YouTubeMusicGrabber-Windows
 Compression=lzma2
 SolidCompression=yes
+SetupIconFile=app\icon.ico
+UninstallDisplayIcon={app}\YouTubeMusicGrabber.exe
 
 [Languages]
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"

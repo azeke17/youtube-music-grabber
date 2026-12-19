@@ -23,6 +23,7 @@ public sealed class MainForm : Form
     public MainForm()
     {
         Text = "YouTube Music Grabber";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(540, 180);
