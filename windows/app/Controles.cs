@@ -43,7 +43,26 @@ public sealed class NeonBouton : Button
         set { actif = value; Invalidate(); }
     }
 
-    protected override void OnMouseEnter(EventArgs e) { survol = true; Invalidate(); base.OnMouseEnter(e); }
+    /// <summary>
+    /// Vraie transparence : on redessine, derrière le bouton, exactement ce que dessine son parent
+    /// (le dégradé du bandeau, ou la couleur du panneau). Sans ça, Windows laisse un carré autour
+    /// de la forme ronde.
+    /// </summary>
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        if (Parent is null) return;
+        var etat = e.Graphics.Save();
+        e.Graphics.TranslateTransform(-Left, -Top);
+        var zone = new Rectangle(Location, Size);
+        using (var fond = new PaintEventArgs(e.Graphics, zone))
+        {
+            InvokePaintBackground(Parent, fond);
+            InvokePaint(Parent, fond);
+        }
+        e.Graphics.Restore(etat);
+    }
+
+        protected override void OnMouseEnter(EventArgs e) { survol = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { survol = false; Invalidate(); base.OnMouseLeave(e); }
 
     protected override void OnPaint(PaintEventArgs e)

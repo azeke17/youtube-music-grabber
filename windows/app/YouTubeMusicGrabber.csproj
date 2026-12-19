@@ -15,5 +15,6 @@
   <ItemGroup>
     <!-- Le logo est rangé à l'intérieur du programme, pour le bandeau et la pochette par défaut. -->
     <EmbeddedResource Include="..\..\assets\logo.png" LogicalName="logo.png" />
+    <EmbeddedResource Include="..\..\assets\polices\Pacifico-Regular.ttf" LogicalName="Pacifico.ttf" />
   </ItemGroup>
 </Project>

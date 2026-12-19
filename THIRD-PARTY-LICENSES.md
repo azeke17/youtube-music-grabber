@@ -10,3 +10,4 @@ programmes ci-dessous. Chacun reste soumis à sa propre licence.
 | FFmpeg (build « essentials » de gyan.dev) | 9.1 | Windows | [GPLv3](https://www.gnu.org/licenses/gpl-3.0.html) | [build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1), [FFmpeg](https://ffmpeg.org/download.html) |
 | FFmpeg (build statique de martin-riedl.de) | 9.1 | macOS | [GPLv3+](https://www.gnu.org/licenses/gpl-3.0.html) | [build](https://ffmpeg.martin-riedl.de), [FFmpeg](https://ffmpeg.org/download.html) |
 | .NET Runtime et Windows Forms | 10 | Windows | [MIT](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) | [.NET](https://github.com/dotnet/runtime) |
+| Police Pacifico (titre du bandeau) | 3.000 | Windows | [SIL Open Font License 1.1](assets/polices/Pacifico-OFL.txt) | [Pacifico](https://github.com/googlefonts/Pacifico) |

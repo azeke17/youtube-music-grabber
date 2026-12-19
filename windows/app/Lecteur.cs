@@ -31,7 +31,7 @@ public sealed class Lecteur : UserControl
     private readonly Label temps = new()
         { AutoSize = true, Text = "0:00 / 0:00", ForeColor = Theme.TexteDoux, Anchor = AnchorStyles.Left };
     private readonly NeonBarre progression = new() { Maximum = 1000, Dock = DockStyle.Fill };
-    private readonly NeonBarre volume = new() { Maximum = 100, Value = 80, Width = 120, Margin = new Padding(0, 12, 0, 0) };
+    private readonly NeonBarre volume = new() { Maximum = 100, Value = 80, Width = 130, Margin = new Padding(0, 2, 0, 0) };
     private readonly NeonBouton precedent = Bouton("⏮", 48);
     private readonly NeonBouton lecture = Bouton("▶", 60);
     private readonly NeonBouton suivant = Bouton("⏭", 48);
@@ -73,16 +73,24 @@ public sealed class Lecteur : UserControl
         infos.Controls.Add(progression, 0, 2);
         infos.Controls.Add(temps, 1, 2);
 
-        var commandes = new FlowLayoutPanel
-            { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, BackColor = Theme.FondCarte };
-        commandes.Controls.AddRange([precedent, lecture, suivant, new Label
+        // À droite : les 3 boutons ronds sur une ligne, et le volume en dessous.
+        var boutons = new FlowLayoutPanel
+            { AutoSize = true, WrapContents = false, BackColor = Theme.FondCarte, Anchor = AnchorStyles.None, Margin = Padding.Empty };
+        boutons.Controls.AddRange([precedent, lecture, suivant]);
+        var ligneVolume = new FlowLayoutPanel
+            { AutoSize = true, WrapContents = false, BackColor = Theme.FondCarte, Anchor = AnchorStyles.None, Margin = Padding.Empty };
+        ligneVolume.Controls.AddRange([new Label
         {
             Text = "🔊", AutoSize = true, ForeColor = Theme.Cyan,
-            Font = new Font("Segoe UI Symbol", 12), Margin = new Padding(16, 14, 0, 0),
+            Font = new Font("Segoe UI Symbol", 11), Margin = new Padding(0, 2, 4, 0),
         }, volume]);
+        var commandes = new TableLayoutPanel
+            { AutoSize = true, ColumnCount = 1, RowCount = 2, Anchor = AnchorStyles.Right, BackColor = Theme.FondCarte, Margin = Padding.Empty };
+        commandes.Controls.Add(boutons, 0, 0);
+        commandes.Controls.Add(ligneVolume, 0, 1);
 
         var bas = new TableLayoutPanel
-            { Dock = DockStyle.Bottom, Height = 128, ColumnCount = 3, Padding = new Padding(16, 18, 16, 14), BackColor = Theme.FondCarte };
+            { Dock = DockStyle.Bottom, Height = 132, ColumnCount = 3, Padding = new Padding(16, 16, 16, 12), BackColor = Theme.FondCarte };
         bas.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         bas.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         bas.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -283,7 +291,7 @@ public sealed class Lecteur : UserControl
     private static NeonBouton Bouton(string symbole, int taille) => new()
     {
         Text = symbole, Font = new Font("Segoe UI Symbol", taille > 50 ? 16 : 13),
-        Size = new Size(taille, taille), Margin = new Padding(4, (60 - taille) / 2, 4, 0),
+        Size = new Size(taille, taille), Margin = new Padding(4, (60 - taille) / 2, 4, (60 - taille) / 2),
     };
 
     protected override void Dispose(bool disposing)
