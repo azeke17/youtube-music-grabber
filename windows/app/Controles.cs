@@ -11,6 +11,7 @@ namespace YouTubeMusicGrabber;
 public class Toile : Panel
 {
     /// <summary>Ce qu'il faut dessiner : reçoit le « pinceau » (Graphics) et la taille du panneau.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Action<Graphics, Rectangle>? Dessin { get; set; }
 
     public Toile()
