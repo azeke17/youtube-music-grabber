@@ -4,13 +4,26 @@ using System.Drawing.Text;
 
 namespace YouTubeMusicGrabber;
 
-/// <summary>Un panneau qui se dessine sans clignoter (pour le bandeau du haut).</summary>
+/// <summary>
+/// Un panneau qui se dessine sans clignoter (pour le bandeau du haut).
+/// Son dessin est une fonction, pour que les boutons posés dessus puissent le redessiner derrière eux.
+/// </summary>
 public class Toile : Panel
 {
+    /// <summary>Ce qu'il faut dessiner : reçoit le « pinceau » (Graphics) et la taille du panneau.</summary>
+    public Action<Graphics, Rectangle>? Dessin { get; set; }
+
     public Toile()
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                  ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if (Dessin is null) e.Graphics.Clear(BackColor);
+        else Dessin(e.Graphics, ClientRectangle);
+        base.OnPaint(e);
     }
 }
 
@@ -44,25 +57,32 @@ public sealed class NeonBouton : Button
     }
 
     /// <summary>
-    /// Vraie transparence : on redessine, derrière le bouton, exactement ce que dessine son parent
-    /// (le dégradé du bandeau, ou la couleur du panneau). Sans ça, Windows laisse un carré autour
-    /// de la forme ronde.
+    /// Vraie transparence : le bouton peint lui-même ce qu'il y a derrière lui.
+    /// Sur le bandeau, il redessine le bandeau décalé à sa position ; ailleurs, la couleur du panneau.
+    /// (Demander à Windows de peindre le parent ne marche pas : il ignore le décalage, d'où le carré.)
     /// </summary>
     protected override void OnPaintBackground(PaintEventArgs e)
     {
-        if (Parent is null) return;
-        var etat = e.Graphics.Save();
-        e.Graphics.TranslateTransform(-Left, -Top);
-        var zone = new Rectangle(Location, Size);
-        using (var fond = new PaintEventArgs(e.Graphics, zone))
+        if (Parent is Toile { Dessin: not null } toile)
         {
-            InvokePaintBackground(Parent, fond);
-            InvokePaint(Parent, fond);
+            var etat = e.Graphics.Save();
+            e.Graphics.TranslateTransform(-Left, -Top);
+            toile.Dessin(e.Graphics, toile.ClientRectangle);
+            e.Graphics.Restore(etat);
+            return;
         }
-        e.Graphics.Restore(etat);
+        e.Graphics.Clear(CouleurDuFond(Parent));
     }
 
-        protected override void OnMouseEnter(EventArgs e) { survol = true; Invalidate(); base.OnMouseEnter(e); }
+    /// <summary>La première vraie couleur de fond en remontant les parents (en sautant les transparents).</summary>
+    private static Color CouleurDuFond(Control? controle)
+    {
+        for (var c = controle; c is not null; c = c.Parent)
+            if (c.BackColor.A == 255) return c.BackColor;
+        return Theme.Fond;
+    }
+
+    protected override void OnMouseEnter(EventArgs e) { survol = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { survol = false; Invalidate(); base.OnMouseLeave(e); }
 
     protected override void OnPaint(PaintEventArgs e)

@@ -28,8 +28,10 @@ public static class Theme
     public static readonly Image? Logo = ChargerLogo();
 
     /// <summary>La police ronde « Pacifico », façon enseigne néon (rangée dans le programme).</summary>
-    public static readonly FontFamily PoliceNeon = ChargerPoliceNeon();
+    // Attention à l'ordre : les champs « static » se remplissent de haut en bas,
+    // donc la collection de polices doit être créée avant de charger la police dedans.
     private static readonly PrivateFontCollection polices = new();
+    public static readonly FontFamily PoliceNeon = ChargerPoliceNeon();
 
     private static FontFamily ChargerPoliceNeon()
     {

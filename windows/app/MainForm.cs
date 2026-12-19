@@ -70,7 +70,7 @@ public sealed class MainForm : Form
         contenu.Controls.AddRange([pageLecteur, pageTelecharger]);
 
         // Le bandeau néon du haut, avec les deux boutons d'onglet à droite.
-        banniere.Paint += (_, e) => Theme.DessinerBanniere(e.Graphics, banniere.ClientRectangle, "YouTube Music Grabber");
+        banniere.Dessin = (g, zone) => Theme.DessinerBanniere(g, zone, "YouTube Music Grabber");
         banniere.Controls.AddRange([ongletLecteur, ongletTelecharger]);
         banniere.Resize += (_, _) => PlacerOnglets();
         ongletLecteur.Click += (_, _) => Montrer(pageLecteur);
