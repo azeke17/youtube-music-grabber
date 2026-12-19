@@ -11,6 +11,16 @@ for f in yt-dlp/yt-dlp_macos deno-aarch64/deno deno-x86_64/deno \
 done
 mkdir -p dist
 
+icone() { # <fichier .icns> : l'icône de l'appli, à partir du logo, dans toutes les tailles de macOS
+  local set="build/AppIcon.iconset"
+  rm -rf "$set" && mkdir -p "$set"
+  for t in 16 32 128 256 512; do
+    sips -z "$t" "$t" assets/logo.png --out "$set/icon_${t}x${t}.png" >/dev/null
+    sips -z $((t * 2)) $((t * 2)) assets/logo.png --out "$set/icon_${t}x${t}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$set" -o "$1"
+}
+
 build() { # <architecture Swift> <architecture Deno> <nom du .dmg>
   local root="build/$1" app="build/$1/YouTube Music Grabber.app"
   rm -rf "$root" "dist/$3"
@@ -19,6 +29,9 @@ build() { # <architecture Swift> <architecture Deno> <nom du .dmg>
     Sources/*.swift -o "$app/Contents/MacOS/YouTubeMusicGrabber"
   cp Info.plist "$app/Contents/"
   cp THIRD-PARTY-LICENSES.md "$app/Contents/Resources/"
+  cp assets/logo.png "$app/Contents/Resources/logo.png"
+  cp assets/polices/Pacifico-Regular.ttf "$app/Contents/Resources/"
+  icone "$app/Contents/Resources/AppIcon.icns"
   cp -R vendor/yt-dlp "$app/Contents/Resources/"
   cp "vendor/deno-$2/deno" "$app/Contents/Resources/deno/"
   cp -R "vendor/ffmpeg-$2" "$app/Contents/Resources/ffmpeg"

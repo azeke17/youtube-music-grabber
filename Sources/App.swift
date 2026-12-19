@@ -52,35 +52,81 @@ final class Model: ObservableObject {
     func cancel() { engine.cancel() }
 }
 
+/// Les deux pages de l'appli.
+enum Page { case lecteur, telecharger }
+
 struct ContentView: View {
     @StateObject private var model = Model()
+    @StateObject private var lecteur = ModeleLecteur()
+    @State private var page = Page.lecteur
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
+        VStack(spacing: 0) {
+            // Le bandeau néon du haut, avec les deux boutons d'onglet à droite.
+            Banniere(titre: "YouTube Music Grabber") {
+                HStack(spacing: 10) {
+                    Button { page = .lecteur } label: { Label("Lecteur", systemImage: "music.note") }
+                        .buttonStyle(StyleNeon(actif: page == .lecteur))
+                    Button { page = .telecharger } label: { Label("Télécharger", systemImage: "arrow.down") }
+                        .buttonStyle(StyleNeon(actif: page == .telecharger))
+                }
+            }
+            switch page {
+            case .lecteur: VueLecteur(modele: lecteur)
+            case .telecharger: VueTelecharger(model: model)
+            }
+        }
+        .frame(minWidth: 640, maxWidth: .infinity, minHeight: 420, maxHeight: .infinity)
+        .background(Theme.fond)
+        .preferredColorScheme(.dark)
+        .task { await lecteur.charger() }
+        // Un morceau téléchargé apparaît tout de suite dans le lecteur.
+        .onChange(of: model.file) { Task { await lecteur.charger() } }
+    }
+}
+
+/// La page Télécharger : le téléchargement YouTube d'origine, en style néon.
+struct VueTelecharger: View {
+    @ObservedObject var model: Model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Télécharger depuis YouTube")
+                .font(.system(size: 22, weight: .bold).italic())
+                .foregroundStyle(Theme.rose)
+            HStack(spacing: 12) {
                 TextField("https://www.youtube.com/watch?v=…", text: $model.link)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.texte)
+                    .padding(.horizontal, 14)
+                    .frame(height: 36)
+                    .background(Capsule().fill(Theme.fondCarte))
+                    .overlay(Capsule().strokeBorder(Theme.degrade, lineWidth: 1))
                     .onSubmit(model.start)
                     .disabled(model.busy)
                 if model.busy {
-                    Button("Annuler", action: model.cancel)
+                    Button("Annuler", action: model.cancel).buttonStyle(StyleNeon())
                 } else {
                     Button("Télécharger", action: model.start)
+                        .buttonStyle(StyleNeon(actif: true))
                         .keyboardShortcut(.defaultAction)
                         .disabled(model.link.isEmpty)
                 }
             }
-            Picker("Format", selection: $model.format) {
-                ForEach(Format.allCases) { Text($0.label).tag($0) }
+            // Le choix du format : une pilule néon par format, celle choisie est allumée.
+            HStack(spacing: 8) {
+                ForEach(Format.allCases) { choix in
+                    Button(choix.label) { model.format = choix }
+                        .buttonStyle(StyleNeon(actif: model.format == choix))
+                }
             }
-            .pickerStyle(.segmented)
-            .fixedSize()
             .disabled(model.busy)
-            ProgressView(value: model.progress)
+            BarreNeon(valeur: .constant(model.progress), lectureSeule: true)
             HStack(alignment: .top) {
                 Text(model.status)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.texteDoux)
                     .lineLimit(3)
                     .textSelection(.enabled)
                 Spacer()
@@ -88,11 +134,14 @@ struct ContentView: View {
                     Button("Afficher dans le Finder") {
                         NSWorkspace.shared.activateFileViewerSelecting([file])
                     }
+                    .buttonStyle(StyleNeon())
                 }
             }
+            Spacer()
         }
         .padding(20)
-        .frame(width: 520)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.fond)
     }
 }
 
@@ -106,6 +155,7 @@ struct YouTubeMusicGrabberApp: App {
 
     var body: some Scene {
         Window("YouTube Music Grabber", id: "main") { ContentView() }
-            .windowResizability(.contentSize)
+            .defaultSize(width: 820, height: 560)
+            .windowResizability(.contentMinSize)
     }
 }

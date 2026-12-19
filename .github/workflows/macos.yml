@@ -1,0 +1,42 @@
+name: macOS
+
+on:
+  push:
+    branches: [main]
+    paths: ['Sources/**', 'Info.plist', 'build.sh', 'fetch-vendor.sh', 'assets/**', '.github/workflows/macos.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Construction (Apple Silicon et Intel)
+        run: ./build.sh
+      - name: Démarrage de l'appli et image de la fenêtre
+        run: |
+          hdiutil attach dist/YouTubeMusicGrabber-Silicon.dmg -mountpoint /Volumes/ymg -nobrowse -quiet
+          app="/Volumes/ymg/YouTube Music Grabber.app"
+          test -f "$app/Contents/Resources/AppIcon.icns"
+          test -f "$app/Contents/Resources/Pacifico-Regular.ttf"
+          "$app/Contents/MacOS/YouTubeMusicGrabber" &
+          pid=$!
+          sleep 10
+          kill -0 "$pid" || { echo "L'appli s'est arrêtée au démarrage"; exit 1; }
+          screencapture -x fenetre-mac.png || true
+          kill "$pid"
+          hdiutil detach /Volumes/ymg -quiet
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installateurs-mac
+          path: dist/*.dmg
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fenetre-mac
+          path: fenetre-mac.png
+          if-no-files-found: ignore
