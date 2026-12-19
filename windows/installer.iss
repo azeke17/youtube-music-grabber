@@ -2,7 +2,7 @@
 [Setup]
 AppId={{6F0C7A52-3B1E-4C0E-9B7D-2A8E5D1F4C93}
 AppName=YouTube Music Grabber
-AppVersion=1.3
+AppVersion=1.4
 DefaultDirName={autopf}\YouTube Music Grabber
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest

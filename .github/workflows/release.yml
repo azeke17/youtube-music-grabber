@@ -1,0 +1,72 @@
+name: Release
+
+# Pour publier une version : poser une étiquette (tag) commençant par « v » et l'envoyer.
+# Exemple : git tag v1.4-beta && git push origin v1.4-beta
+# Une étiquette qui contient « beta » crée une pré-version.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Outils intégrés
+        run: ./windows/fetch-vendor.ps1
+      - name: Application
+        run: dotnet publish windows/app -c Release -r win-x64 --self-contained -o windows/publish
+      - name: Vérifications
+        run: dotnet run --project windows/tests -c Release -- check "$env:GITHUB_WORKSPACE/fenetre.png"
+      - name: Installateur
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc windows/installer.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: windows/dist/YouTubeMusicGrabber-Windows.exe
+
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Construction (Apple Silicon et Intel)
+        run: ./build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: dist/*.dmg
+
+  publier:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # nécessaire pour créer la Release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          path: fichiers
+          merge-multiple: true
+      - name: Notes de version (section du CHANGELOG)
+        run: awk '/^## \[/{n++} n==1' CHANGELOG.md | tail -n +2 > notes.md
+      - name: Création de la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          options=()
+          case "$TAG" in *beta*|*alpha*|*rc*) options+=(--prerelease) ;; esac
+          gh release create "$TAG" fichiers/* --title "YouTube Music Grabber ${TAG#v}" \
+            --notes-file notes.md --verify-tag "${options[@]}"
