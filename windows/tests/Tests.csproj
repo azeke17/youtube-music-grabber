@@ -12,5 +12,10 @@
     <Compile Include="../app/MainForm.cs" />
     <Compile Include="../app/Bibliotheque.cs" />
     <Compile Include="../app/Lecteur.cs" />
+    <Compile Include="../app/Theme.cs" />
+    <Compile Include="../app/Controles.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../assets/logo.png" LogicalName="logo.png" />
   </ItemGroup>
 </Project>

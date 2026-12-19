@@ -13,47 +13,57 @@ public sealed class Lecteur : UserControl
 
     private readonly ListView liste = new()
     {
-        Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true,
-        MultiSelect = false, HideSelection = false,
+        Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false,
+        HideSelection = false, OwnerDraw = true, BorderStyle = BorderStyle.None,
+        BackColor = Theme.Fond, ForeColor = Theme.Texte, Font = Theme.Police(10),
+        HeaderStyle = ColumnHeaderStyle.Nonclickable,
+        SmallImageList = new ImageList { ImageSize = new Size(1, 30) }, // hauteur des lignes
     };
     private readonly PictureBox pochette = new()
     {
-        Size = new Size(96, 96), SizeMode = PictureBoxSizeMode.Zoom,
-        BackColor = Color.FromArgb(30, 30, 46), Margin = new Padding(0, 0, 12, 0),
+        Size = new Size(96, 96), SizeMode = PictureBoxSizeMode.Zoom, Image = Theme.Logo,
+        BackColor = Theme.FondCarte, Margin = new Padding(0, 0, 16, 0),
     };
     private readonly Label titre = new()
-        { AutoSize = true, Font = new Font("Segoe UI", 12, FontStyle.Bold), Text = "Aucun morceau" };
-    private readonly Label artiste = new() { AutoSize = true, ForeColor = Color.DimGray };
-    private readonly Label temps = new() { AutoSize = true, Text = "0:00 / 0:00", Anchor = AnchorStyles.Left };
-    private readonly TrackBar progression = new()
-        { Maximum = 1000, TickStyle = TickStyle.None, Dock = DockStyle.Fill };
-    private readonly TrackBar volume = new()
-        { Maximum = 100, Value = 80, TickStyle = TickStyle.None, Width = 110 };
-    private readonly Button precedent = Bouton("⏮");
-    private readonly Button lecture = Bouton("▶");
-    private readonly Button suivant = Bouton("⏭");
-    private readonly Button actualiser = new() { Text = "Actualiser", AutoSize = true };
-    private readonly Label etat = new() { AutoSize = true, ForeColor = Color.DimGray, Anchor = AnchorStyles.Left };
+        { AutoSize = true, Font = Theme.Police(13, FontStyle.Bold), ForeColor = Theme.Texte, Text = "Aucun morceau" };
+    private readonly Label artiste = new()
+        { AutoSize = true, Font = Theme.Police(10), ForeColor = Theme.Cyan, Text = "Choisis un morceau dans la liste" };
+    private readonly Label temps = new()
+        { AutoSize = true, Text = "0:00 / 0:00", ForeColor = Theme.TexteDoux, Anchor = AnchorStyles.Left };
+    private readonly NeonBarre progression = new() { Maximum = 1000, Dock = DockStyle.Fill };
+    private readonly NeonBarre volume = new() { Maximum = 100, Value = 80, Width = 120, Margin = new Padding(0, 12, 0, 0) };
+    private readonly NeonBouton precedent = Bouton("⏮", 48);
+    private readonly NeonBouton lecture = Bouton("▶", 60);
+    private readonly NeonBouton suivant = Bouton("⏭", 48);
+    private readonly NeonBouton actualiser = new() { Text = "↻  Actualiser", Size = new Size(130, 34) };
+    private readonly Label etat = new()
+        { AutoSize = true, ForeColor = Theme.TexteDoux, Anchor = AnchorStyles.Left, Margin = new Padding(12, 9, 0, 0) };
 
     private List<Morceau> morceaux = [];
     private int actuel = -1;
-    private bool glisse; // vrai pendant que l'utilisateur fait glisser la barre de progression
+    private Image? pochetteMorceau; // la pochette du morceau en cours (le logo n'est jamais libéré)
 
     public Lecteur()
     {
         Dock = DockStyle.Fill;
+        BackColor = Theme.Fond;
+        lecture.Actif = true; // le bouton principal est rempli du dégradé
 
         liste.Columns.Add("Titre", 260);
         liste.Columns.Add("Artiste", 170);
         liste.Columns.Add("Album", 170);
         liste.Columns.Add("Durée", 70, HorizontalAlignment.Right);
+        liste.DrawColumnHeader += DessinerEntete;
+        liste.DrawItem += (_, _) => { }; // tout se dessine colonne par colonne, juste en dessous
+        liste.DrawSubItem += DessinerCase;
+        liste.Resize += (_, _) => AjusterColonnes();
 
         // Ligne du haut : bouton Actualiser et nombre de morceaux.
-        var haut = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8, 8, 8, 4) };
+        var haut = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(12, 10, 12, 6) };
         haut.Controls.AddRange([actualiser, etat]);
 
         // Bas : pochette | titre, artiste, progression | boutons et volume.
-        var infos = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
+        var infos = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3, BackColor = Theme.FondCarte };
         infos.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         infos.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         infos.Controls.Add(titre, 0, 0);
@@ -63,18 +73,28 @@ public sealed class Lecteur : UserControl
         infos.Controls.Add(progression, 0, 2);
         infos.Controls.Add(temps, 1, 2);
 
-        var commandes = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right };
+        var commandes = new FlowLayoutPanel
+            { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, BackColor = Theme.FondCarte };
         commandes.Controls.AddRange([precedent, lecture, suivant, new Label
-            { Text = "🔊", AutoSize = true, Font = new Font("Segoe UI Symbol", 12), Margin = new Padding(12, 10, 0, 0) }, volume]);
+        {
+            Text = "🔊", AutoSize = true, ForeColor = Theme.Cyan,
+            Font = new Font("Segoe UI Symbol", 12), Margin = new Padding(16, 14, 0, 0),
+        }, volume]);
 
         var bas = new TableLayoutPanel
-            { Dock = DockStyle.Bottom, Height = 120, ColumnCount = 3, Padding = new Padding(12) };
+            { Dock = DockStyle.Bottom, Height = 128, ColumnCount = 3, Padding = new Padding(16, 18, 16, 14), BackColor = Theme.FondCarte };
         bas.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         bas.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         bas.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         bas.Controls.Add(pochette, 0, 0);
         bas.Controls.Add(infos, 1, 0);
         bas.Controls.Add(commandes, 2, 0);
+        // Un trait néon au-dessus du panneau de lecture.
+        bas.Paint += (_, e) =>
+        {
+            using var trait = Theme.Degrade(new Rectangle(0, 0, Math.Max(1, bas.Width), 2));
+            e.Graphics.FillRectangle(trait, 0, 0, bas.Width, 2);
+        };
 
         // L'ordre compte : le contrôle qui remplit (Fill) s'ajoute en premier.
         Controls.Add(liste);
@@ -90,14 +110,54 @@ public sealed class Lecteur : UserControl
         {
             if (liste.SelectedIndices.Count > 0) await JouerAsync(liste.SelectedIndices[0]);
         };
-        volume.ValueChanged += (_, _) => { if (lecteurAudio is not null) lecteurAudio.Volume = volume.Value / 100.0; };
-        progression.MouseDown += (_, _) => glisse = true;
-        progression.MouseUp += (_, _) => { AllerA(); glisse = false; };
-        progression.KeyUp += (_, _) => AllerA();
+        volume.ValeurChangee += (_, _) => { if (lecteurAudio is not null) lecteurAudio.Volume = volume.Value / 100.0; };
+        progression.GlisseFini += (_, _) => AllerA();
 
         minuteur.Tick += (_, _) => MettreAJour();
         minuteur.Start();
         Load += async (_, _) => await ChargerAsync();
+    }
+
+    // --- Dessin de la liste en thème néon ---
+
+    private void DessinerEntete(object? sender, DrawListViewColumnHeaderEventArgs e)
+    {
+        using (var fond = new SolidBrush(Theme.FondCarte)) e.Graphics.FillRectangle(fond, e.Bounds);
+        var zone = Rectangle.Inflate(e.Bounds, -8, 0);
+        var alignement = e.ColumnIndex == 3 ? TextFormatFlags.Right : TextFormatFlags.Left;
+        TextRenderer.DrawText(e.Graphics, e.Header?.Text.ToUpperInvariant(), Theme.Police(8.5f, FontStyle.Bold), zone,
+            Theme.Rose, alignement | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+    }
+
+    private void DessinerCase(object? sender, DrawListViewSubItemEventArgs e)
+    {
+        if (e.Item is null) return;
+        var g = e.Graphics;
+        var zone = e.Bounds;
+        // Particularité Windows : la 1re colonne reçoit la largeur de toute la ligne.
+        if (e.ColumnIndex == 0) zone.Width = liste.Columns[0].Width;
+
+        using (var fond = new SolidBrush(e.ItemIndex % 2 == 0 ? Theme.Fond : Theme.Ligne)) g.FillRectangle(fond, zone);
+        if (e.Item.Selected)
+            using (var degrade = Theme.Degrade(new Rectangle(0, e.Item.Bounds.Y, Math.Max(1, liste.ClientSize.Width), e.Item.Bounds.Height), 110))
+                g.FillRectangle(degrade, zone);
+
+        var joue = e.ItemIndex == actuel;
+        var texte = e.SubItem?.Text ?? "";
+        if (joue && e.ColumnIndex == 0) texte = "♪  " + texte;
+        var couleur = joue ? Theme.Cyan : e.ColumnIndex == 0 ? Theme.Texte : Theme.TexteDoux;
+        var police = joue && e.ColumnIndex == 0 ? Theme.Police(10, FontStyle.Bold) : liste.Font;
+        var alignement = e.ColumnIndex == 3 ? TextFormatFlags.Right : TextFormatFlags.Left;
+        TextRenderer.DrawText(g, texte, police, Rectangle.Inflate(zone, -8, 0), couleur,
+            alignement | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+    }
+
+    /// <summary>La colonne Titre prend toute la place libre, pour que la liste remplisse la largeur.</summary>
+    private void AjusterColonnes()
+    {
+        if (liste.Columns.Count < 4) return;
+        var autres = liste.Columns[1].Width + liste.Columns[2].Width + liste.Columns[3].Width;
+        liste.Columns[0].Width = Math.Max(160, liste.ClientSize.Width - autres);
     }
 
     /// <summary>Le moteur audio de Windows, créé la première fois qu'on en a besoin.</summary>
@@ -166,11 +226,12 @@ public sealed class Lecteur : UserControl
             artiste.Text = "Lecture impossible : " + erreur.Message;
             return;
         }
+        liste.Invalidate(); // pour afficher le ♪ sur le morceau joué
         var image = await Bibliotheque.PochetteAsync(morceau.Chemin);
         if (actuel != index) { image?.Dispose(); return; } // un autre morceau a été lancé entre-temps
-        var ancienne = pochette.Image;
-        pochette.Image = image;
-        ancienne?.Dispose();
+        pochette.Image = image ?? Theme.Logo; // pas de pochette ? on affiche le logo
+        pochetteMorceau?.Dispose();
+        pochetteMorceau = image;
     }
 
     private async Task LectureOuPauseAsync()
@@ -205,7 +266,7 @@ public sealed class Lecteur : UserControl
         if (lecteurAudio is null) return;
         var session = lecteurAudio.PlaybackSession;
         var duree = session.NaturalDuration;
-        if (!glisse && duree > TimeSpan.Zero)
+        if (!progression.Glisse && duree > TimeSpan.Zero)
             progression.Value = (int)Math.Clamp(session.Position / duree * 1000, 0, 1000);
         temps.Text = $"{Duree(session.Position)} / {Duree(duree)}";
         lecture.Text = session.PlaybackState == MediaPlaybackState.Playing ? "⏸" : "▶";
@@ -219,10 +280,10 @@ public sealed class Lecteur : UserControl
     private static string Duree(TimeSpan t) =>
         t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
 
-    private static Button Bouton(string symbole) => new()
+    private static NeonBouton Bouton(string symbole, int taille) => new()
     {
-        Text = symbole, Font = new Font("Segoe UI Symbol", 14), Size = new Size(48, 40),
-        Margin = new Padding(2, 4, 2, 4),
+        Text = symbole, Font = new Font("Segoe UI Symbol", taille > 50 ? 16 : 13),
+        Size = new Size(taille, taille), Margin = new Padding(4, (60 - taille) / 2, 4, 0),
     };
 
     protected override void Dispose(bool disposing)
@@ -231,7 +292,7 @@ public sealed class Lecteur : UserControl
         {
             minuteur.Dispose();
             lecteurAudio?.Dispose();
-            pochette.Image?.Dispose();
+            pochetteMorceau?.Dispose();
         }
         base.Dispose(disposing);
     }
